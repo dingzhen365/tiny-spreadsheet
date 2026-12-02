@@ -23,13 +23,12 @@ while(i<t.length){q=t[i];if(q==='%'&&p<7){i++;a=['p',a];continue}let n=priority[
 }
 function solve(text){
 const ast=new Map(),values=new Map(),order=[];
-for(let line of text.trimEnd().split('\n')){let j=line.indexOf('\t'),k=line.slice(0,j),s=line.slice(j+1);if(s[0]==='='){ast.set(k,parse(s.slice(1)));order.push(k)}else values.set(k,s[0]==="'"?s.slice(1):s==='TRUE'?true:s==='FALSE'?false:/^-?\d+(\.\d+)?$/.test(s)?+s:s)}
+for(let line of text.split('\n')){if(!line)continue;let j=line.indexOf('\t'),k=line.slice(0,j),s=line.slice(j+1);if(s[0]==='='){ast.set(k,parse(s.slice(1)));order.push(k)}else values.set(k,s[0]==="'"?s.slice(1):s==='TRUE'?true:s==='FALSE'?false:/^-?\d+(\.\d+)?$/.test(s)?+s:s)}
 const edges=new Map();function refs(n,out){if(n[0]==='r')out.push(...n[1].filter(k=>ast.has(k)));else for(let x of n.slice(1))if(Array.isArray(x)){if(typeof x[0]==='string')refs(x,out);else x.forEach(y=>refs(y,out))}}
 for(let [k,a]of ast){let e=[];refs(a,e);edges.set(k,e)}
 for(let k of order){let seen=new Set();function cycle(v){if(seen.has(v))return false;seen.add(v);return edges.get(v).some(w=>w===k||cycle(w))}if(cycle(k))values.set(k,{e:'#CIRC!'})}
 function get(k){if(!values.has(k)&&!ast.has(k))return null;if(!values.has(k)){try{values.set(k,ev(ast.get(k)))}catch(e){values.set(k,{e})}}let v=values.get(k)??null;if(v&&typeof v==='object')fail(v.e);return v}
 const integer=n=>Math.trunc(num(ev(n))),rect=n=>n?.[0]==='r'?n:null;
-function cells(n){return rect(n)?n[1].map(get):[ev(n)]}
 function pick(q,r,c){if(r<1||c<1)fail();if(r>q[3]||c>q[2])fail('#REF!');return get(q[1][(r-1)*q[2]+c-1])}
 function lookup(v,keys,t){let found=-1;for(let i=0;i<keys.length;i++){let x;try{x=get(keys[i])}catch{continue}if(x==null||typeof x!==typeof v)continue;let c=cmp(x,v);if(!t){if(!c)return i}else if(t*c<=0)found=i;else break}return found}
 function call(name,a){
@@ -53,8 +52,8 @@ if(name==='DATE'){let y=integer(a[0]),m=integer(a[1]),d=integer(a[2]);if(y<1900|
 let s=Math.floor(num(ev(a[0])));if(s<61||s>2958465)fail('#NUM!');let date=new Date((s-25569)*86400000);return name==='YEAR'?date.getUTCFullYear():name==='MONTH'?date.getUTCMonth()+1:date.getUTCDate();
 }
 function ev(n){let [tag,a,b,c]=n;if(tag==='l')return a;if(tag==='r'){if(!n[4])fail();return get(a[0])}if(tag==='f')return call(a,b);if(tag==='u'){let v=ev(b);return a==='+'?v:finite(-num(v))}if(tag==='p')return num(ev(a))/100;
-let x=ev(b),y=ev(c);if(a==='&')return str(x)+str(y);if(['=','<>','<','>','<=','>='].includes(a)){let z=cmp(x,y);return a==='='?z===0:a==='<>'?z!==0:a==='<'?z<0:a==='>'?z>0:a==='<='?z<=0:z>=0}
-x=num(x);y=num(y);if((a==='/'&&y===0)||(a==='^'&&x===0&&y<0))fail('#DIV/0!');if(a==='^'&&x===0&&y===0)fail('#NUM!');return finite(a==='+'?x+y:a==='-'?x-y:a==='*'?x*y:a==='/'?x/y:Math.pow(x,y));
+let x=ev(b);if(a==='&')return str(x)+str(ev(c));if(['=','<>','<','>','<=','>='].includes(a)){let z=cmp(x,ev(c));return a==='='?z===0:a==='<>'?z!==0:a==='<'?z<0:a==='>'?z>0:a==='<='?z<=0:z>=0}
+x=num(x);let y=num(ev(c));if((a==='/'&&y===0)||(a==='^'&&x===0&&y<0))fail('#DIV/0!');if(a==='^'&&x===0&&y===0)fail('#NUM!');return finite(a==='+'?x+y:a==='-'?x-y:a==='*'?x*y:a==='/'?x/y:Math.pow(x,y));
 }
 return order.map(k=>{let v;try{v=get(k);v=v==null?'0':typeof v==='string'?JSON.stringify(v):typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v||0)}catch(e){v=e}return k+'\t'+v+'\n'}).join('');
 }
